@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>Taiwan Species Quiz</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Daily photo quiz to learn the Traditional Chinese names of Taiwan's birds, dragonflies, butterflies, snakes, lizards and frogs, using iNaturalist research-grade photos.">
+<meta name="theme-color" content="#1f2a24">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="物種測驗">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+/* Field-notebook at dusk: dark forest ground, cream text, one leaf-green accent. */
+:root{--bg:#1f2a24;--stage:#121915;--ink:#f3efe0;--muted:#9fb3a6;--dim:#6f8577;--btn:#d9d2bd;--btn2:#c7bfa5;
+  --ok:#8fe39a;--bad:#ff9b8a;--hint:#f0d58c;--line:#33443a;
+  --font:-apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.45 var(--font)}
+body{touch-action:manipulation;overflow:hidden}
+.app{height:100%;height:100dvh;display:flex;flex-direction:column;max-width:1000px;margin:0 auto;
+  padding:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
+header{display:flex;align-items:center;gap:8px;min-height:40px}
+header h1{flex:1;margin:0;font-size:17px;font-weight:700;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.icon-btn{background:none;border:0;color:var(--muted);font:600 15px var(--font);padding:8px 6px;min-width:44px;min-height:40px;cursor:pointer}
+.stage{position:relative;flex:1;min-height:180px;background:var(--stage);border-radius:10px;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+.stage img{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform;max-width:none;-webkit-user-drag:none;pointer-events:none}
+.stage .msg{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);text-align:center;padding:20px}
+.zoom-tip{font-size:12px;color:var(--dim);text-align:center;margin-top:4px}
+.credit{font-size:12px;color:var(--muted);text-align:center;margin-top:2px;min-height:18px;word-break:break-word}
+.credit a{color:var(--muted)}
+.feedback{text-align:center;font-size:17px;min-height:26px;margin:6px 0;word-break:break-word}
+form.answer{display:flex;gap:8px}
+form.answer input{flex:1;font:18px var(--font);padding:10px 12px;border-radius:8px;border:1px solid var(--line);background:#fbf8ef;color:#1b1b1b}
+form.answer input:disabled{background:#c9c6bb}
+button.b{font:600 15px var(--font);border:0;border-radius:8px;background:var(--btn);color:#1d241f;min-height:44px;padding:0 12px;cursor:pointer}
+button.b:active{background:var(--btn2)}
+button.b:disabled{opacity:.45}
+button.go{background:var(--ok)}
+.row{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:8px}
+@media(max-width:520px){.row{grid-template-columns:repeat(3,minmax(0,1fr))}.zoom-tip{display:none}}
+:focus-visible{outline:3px solid var(--hint);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+
+<style>
+.panel{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:6px 2px 20px}
+.panel h2{font-size:22px;margin:10px 0 6px}
+.panel p{color:var(--muted);margin:4px 0 14px}
+.groups{display:grid;gap:8px}
+.group{display:flex;align-items:center;gap:12px;background:var(--stage);border:1px solid var(--line);border-radius:10px;padding:12px 14px;cursor:pointer}
+.group input{width:22px;height:22px;accent-color:#8fe39a}
+.group .name{font-size:18px;font-weight:600;flex:1}
+.group .stat{font-size:13px;color:var(--muted);text-align:right}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.actions .b{flex:1 1 120px}
+.start{width:100%;margin-top:14px;font-size:18px;min-height:52px}
+.small{font-size:13px;color:var(--dim);margin-top:18px}
+.small a{color:var(--muted)}
+</style>
+<section id="picker" class="panel" hidden>
+  <h2>What do you want to practise today?</h2>
+  <p>5 questions per group, asked in this order. Photos are iNaturalist research-grade records from Taiwan.</p>
+  <div class="groups" id="groupList"></div>
+  <div class="actions">
+    <button class="b" type="button" id="allBtn">All</button>
+    <button class="b" type="button" id="noneBtn">None</button>
+  </div>
+  <button class="b go start" type="button" id="startBtn">Start</button>
+  <div class="actions">
+    <button class="b" type="button" id="mistakesBtn">My mistakes</button>
+  </div>
+  <div class="feedback" id="pickerMsg"></div>
+  <div class="small">Progress is saved in this browser on this device. Keep the app on your Home Screen so iOS doesn't clear it.
+    Photos © their photographers via <a href="https://www.inaturalist.org" target="_blank" rel="noopener">iNaturalist</a>.</div>
+</section>
+
+<section id="quiz" hidden style="display:flex;flex-direction:column;flex:1;min-height:0">
+  <header>
+    <button class="icon-btn" type="button" id="quitBtn" aria-label="Back to group choice">✕</button>
+    <h1 id="qHeader">Loading…</h1>
+    <span class="icon-btn" aria-hidden="true"></span>
+  </header>
+  <div class="stage" id="stage"><img id="photo" alt="Photo to identify"><div class="msg" id="stageMsg">Loading photo…</div></div>
+  <div class="zoom-tip">Pinch or scroll to zoom · drag to move · double-tap to reset</div>
+  <div class="credit" id="credit"></div>
+  <div class="feedback" id="feedback"></div>
+  <form class="answer" id="answerForm" autocomplete="off">
+    <input id="answer" lang="zh-Hant" placeholder="中文名稱" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go">
+    <button class="b go" type="submit" id="submitBtn">Submit</button>
+  </form>
+  <div class="row">
+    <button class="b" type="button" id="hintBtn">Hint</button>
+    <button class="b" type="button" id="dontKnowBtn">Don't know</button>
+    <button class="b" type="button" id="badBtn">Bad photo</button>
+    <button class="b" type="button" id="undoBtn" disabled>Undo ban</button>
+    <button class="b" type="button" id="nextBtn">Next</button>
+  </div>
+</section>
+
+<style>
+.summary{font-size:17px;margin:8px 0 14px}
+.list{display:grid;gap:6px}
+.item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;background:var(--stage);border:1px solid var(--line);border-radius:10px;padding:10px 12px;color:var(--ink);text-decoration:none}
+.item .zh{font-size:18px;font-weight:600}
+.item .sci{font-style:italic;color:var(--muted);font-size:13px;grid-column:1}
+.item .num{grid-row:1/3;grid-column:2;text-align:right;font-size:13px;color:var(--muted);white-space:nowrap;align-self:center}
+.item .num b{color:var(--bad);font-size:16px}
+.gstat{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;font-size:15px;margin:8px 0 16px}
+.gstat span:nth-child(even){text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
+</style>
+<section id="done" class="panel" hidden>
+  <h2>Session finished</h2>
+  <div class="summary" id="doneSummary"></div>
+  <div class="gstat" id="doneGroups"></div>
+  <h2 style="font-size:18px" id="doneWrongTitle">To review</h2>
+  <div class="list" id="doneWrong"></div>
+  <button class="b go start" type="button" id="againBtn">New round</button>
+</section>
+
+<section id="mistakes" class="panel" hidden>
+  <header style="padding:0">
+    <button class="icon-btn" type="button" id="mistakesBack" aria-label="Back">‹ Back</button>
+    <h1>My mistakes</h1><span class="icon-btn" aria-hidden="true"></span>
+  </header>
+  <p>Species you've got wrong, most-missed first. Tap one to open it on iNaturalist.</p>
+  <div class="list" id="mistakeList"></div>
+</section>
+
+</div>
+<script>
+{
+// ------------------------------------------------------------------ settings
+const PLACE_ID = 7887;                      // Taiwan on iNaturalist
+const GROUPS = [
+  {key: "bird",      id: 3,     label: "Bird 鳥類"},
+  {key: "dragonfly", id: 47792, label: "Dragonfly 蜻蛉"},
+  {key: "butterfly", id: 47224, label: "Butterfly 蝴蝶"},
+  {key: "snake",     id: 85553, label: "Snake 蛇"},
+  {key: "lizard",    id: 85552, label: "Lizard 蜥蜴"},
+  {key: "frog",      id: 20979, label: "Frog 蛙類"},
+];
+const EXCLUDE_STAGES = {bird: [7], dragonfly: [4,5,6,7], butterfly: [4,5,6,7], snake: [7], lizard: [7], frog: [6,7]};
+const PREFER_ADULT = ["dragonfly", "butterfly", "frog"];
+const PER_GROUP = 5, MIN_OBS = 3;
+const COMMON_POWER = 0.5, DECAY = 0.35, FLOOR = 0.02, WRONG_BOOST = 3.0;
+const POPULAR_SHARE = 0.3, SPECIES_REFRESH_DAYS = 30, POOL_REFRESH_DAYS = 120;
+const API = "https://api.inaturalist.org/v1";
+const DAY = 86400000;
+const LABEL = Object.fromEntries(GROUPS.map(g => [g.key, g.label]));
+const $ = id => document.getElementById(id);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; };
+
+// ------------------------------------------------------------------ storage
+const LS = {
+  get(k, d) { try { const v = localStorage.getItem("tsq_" + k); return v ? JSON.parse(v) : d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem("tsq_" + k, JSON.stringify(v)); } catch (e) { console.warn("save failed", k, e); } },
+};
+const KV = {                                 // IndexedDB for the bigger caches (species lists, photo pools)
+  mem: new Map(), dbp: null,
+  db() {
+    if (!this.dbp) this.dbp = new Promise((res) => {
+      try {
+        const r = indexedDB.open("tsq", 1);
+        r.onupgradeneeded = () => r.result.createObjectStore("kv");
+        r.onsuccess = () => res(r.result);
+        r.onerror = () => res(null);
+      } catch { res(null); }
+    });
+    return this.dbp;
+  },
+  async get(k) {
+    if (this.mem.has(k)) return this.mem.get(k);
+    const db = await this.db();
+    if (!db) return undefined;
+    return new Promise(res => {
+      try { const q = db.transaction("kv").objectStore("kv").get(k); q.onsuccess = () => res(q.result); q.onerror = () => res(undefined); }
+      catch { res(undefined); }
+    });
+  },
+  async set(k, v) {
+    this.mem.set(k, v);
+    const db = await this.db();
+    if (!db) return;
+    try { db.transaction("kv", "readwrite").objectStore("kv").put(v, k); } catch (e) { console.warn(e); }
+  },
+};
+const store = {
+  progress: LS.get("progress", {species: {}, photos_seen: {}}),
+  banned: new Set(LS.get("banned", [])),
+  settings: LS.get("settings", {}),
+  names: LS.get("names", {}),               // sid -> {zh, sci, group}, for the mistakes list
+  log: LS.get("log", []),
+  saveProgress() { LS.set("progress", this.progress); LS.set("names", this.names); },
+  saveBanned() { LS.set("banned", [...this.banned]); },
+  saveSettings() { LS.set("settings", this.settings); },
+  saveLog() { if (this.log.length > 3000) this.log = this.log.slice(-3000); LS.set("log", this.log); },
+};
+store.progress.species ||= {}; store.progress.photos_seen ||= {};
+try { navigator.storage?.persist?.(); } catch {}
+
+// ------------------------------------------------------------------ helpers
+function norm(s) {
+  return (s || "").normalize("NFKC").replace(/[\s　·・‧\-－]/g, "").replace(/台/g, "臺");
+}
+const hasCJK = s => !!s && /[一-鿿]/.test(s);
+
+let chain = Promise.resolve(), lastCall = 0;
+function api(path, params) {                 // max ~1 request per second (iNaturalist's guideline)
+  const run = async () => {
+    for (let attempt = 0; ; attempt++) {
+      const wait = 1000 - (Date.now() - lastCall);
+      if (wait > 0) await sleep(wait);
+      lastCall = Date.now();
+      try {
+        const r = await fetch(API + path + "?" + new URLSearchParams(params));
+        if ([429, 500, 502, 503, 504].includes(r.status)) throw new Error("HTTP " + r.status);
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        return await r.json();
+      } catch (e) {
+        if (attempt >= 3) throw e;
+        await sleep(2000 * (attempt + 1));
+      }
+    }
+  };
+  const p = chain.then(run, run);
+  chain = p.catch(() => {});
+  return p;
+}
+
+function loadImg(url) {
+  return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error("image")); i.src = url; });
+}
+
+// ------------------------------------------------------------------ data
+async function fetchSpecies(g) {
+  const out = [];
+  for (let page = 1; ; page++) {
+    const j = await api("/observations/species_counts", {place_id: PLACE_ID, taxon_id: g.id, quality_grade: "research",
+      locale: "zh-TW", preferred_place_id: PLACE_ID, per_page: 500, page});
+    const res = j.results || [];
+    for (const r of res) {
+      const t = r.taxon, name = t.preferred_common_name;
+      if (t.rank === "species" && hasCJK(name) && r.count >= MIN_OBS)
+        out.push({id: t.id, sci: t.name, zh: name, count: r.count, group: g.key});
+    }
+    if (!res.length || page * 500 >= (j.total_results || 0)) return out;
+  }
+}
+
+async function loadSpecies(keys) {
+  const byGroup = {};
+  for (const g of GROUPS) {
+    if (!keys.includes(g.key)) continue;
+    let c = await KV.get("species_" + g.key);
+    if (!c || !c.list?.length || c.fetched < Date.now() - SPECIES_REFRESH_DAYS * DAY) {
+      setStage(`Downloading the ${g.label} species list…`);
+      c = {fetched: Date.now(), list: await fetchSpecies(g)};
+      await KV.set("species_" + g.key, c);
+    }
+    byGroup[g.key] = c.list;
+  }
+  return byGroup;
+}
+
+function badObservation(o, gkey) {          // dead, not the animal itself, or an excluded life stage
+  for (const a of o.annotations || []) {
+    const attr = a.controlled_attribute_id, val = a.controlled_value_id;
+    if (attr === 17 && val === 19) return true;
+    if (attr === 22 && val !== 24) return true;
+    if (attr === 1 && (EXCLUDE_STAGES[gkey] || [7]).includes(val)) return true;
+  }
+  return false;
+}
+
+async function fetchPool(sp, gkey, place = true) {
+  const base = {taxon_id: sp.id, quality_grade: "research", photos: "true", captive: "false", per_page: 60};
+  if (place) base.place_id = PLACE_ID;
+  const adult = {term_id: 1, term_value_id: 2};
+  const run = async extra => (await api("/observations", {...base, ...extra})).results || [];
+  let obs = [], useAdult = false;
+  if (PREFER_ADULT.includes(gkey)) {
+    obs = await run({order_by: "random", ...adult});
+    useAdult = obs.length >= 15;
+    if (!useAdult) obs = [];
+  }
+  if (!obs.length) obs = await run({order_by: "random"});
+  const top = await run({order_by: "votes", per_page: 30, ...(useAdult ? adult : {})});
+  const photos = new Map();
+  for (const [o, fromTop] of [...obs.map(o => [o, false]), ...top.map(o => [o, true])]) {
+    if (!o.photos?.length || badObservation(o, gkey)) continue;
+    const p = o.photos[0], url = p.url || "";
+    if (!url.includes("square.")) continue;
+    const pid = String(p.id), popular = fromTop && (o.faves_count || 0) > 0;
+    if (photos.has(pid)) { photos.get(pid).popular ||= popular; continue; }
+    photos.set(pid, {pid, url: url.replace("square.", "large."), credit: p.attribution || "", obs: o.id, popular});
+  }
+  return [...photos.values()];
+}
+
+async function getPool(sp, gkey, force = false) {
+  const k = "pool_" + sp.id;
+  let e = await KV.get(k);
+  if (!e || force || e.fetched < Date.now() - POOL_REFRESH_DAYS * DAY) {
+    let photos = await fetchPool(sp, gkey);
+    if (photos.length < 5) photos = photos.concat(await fetchPool(sp, gkey, false));
+    const m = new Map(force && e ? e.photos.map(p => [p.pid, p]) : []);
+    for (const p of photos) m.set(p.pid, p);
+    e = {fetched: Date.now(), photos: [...m.values()]};
+    await KV.set(k, e);
+  }
+  return e.photos;
+}
+
+function weight(sp, rec) {
+  let w = Math.pow(sp.count, COMMON_POWER);
+  if (!rec || !rec.seen) return w;
+  let f = Math.max(FLOOR, Math.pow(DECAY, rec.streak || 0));
+  if (rec.last_result === "wrong") f *= WRONG_BOOST;
+  return w * f;
+}
+
+function weightedSample(items, weights, k) {
+  items = [...items]; weights = [...weights];
+  const picked = [];
+  for (let n = 0; n < Math.min(k, items.length); n++) {
+    const total = weights.reduce((a, b) => a + b, 0);
+    if (total <= 0) break;
+    let r = Math.random() * total, i = 0;
+    while (r >= weights[i] && i < weights.length - 1) { r -= weights[i]; i++; }
+    picked.push(items[i]); weights[i] = 0;
+  }
+  return picked;
+}
+const rec = sp => store.progress.species[String(sp.id)];
+
+function pickPhoto(sp, pool, exclude) {
+  const seen = new Set(store.progress.photos_seen[String(sp.id)] || []);
+  const unseen = pool.filter(p => !store.banned.has(p.pid) && !exclude.has(p.pid) && !seen.has(p.pid));
+  if (!unseen.length) return null;
+  const pops = unseen.filter(p => p.popular), rest = unseen.filter(p => !p.popular);
+  const from = pops.length && (Math.random() < POPULAR_SHARE || !rest.length) ? pops : rest;
+  return from[Math.floor(Math.random() * from.length)];
+}
+
+async function prepare(q) {                  // find an unseen, unbanned photo; swap species if none
+  const tried = new Set();
+  for (let s = 0; s < 3; s++) {
+    const sp = q.sp, exclude = new Set();
+    let pool = await getPool(sp, q.group);
+    for (let attempt = 0; attempt < 6; attempt++) {
+      const photo = pickPhoto(sp, pool, exclude);
+      if (!photo) {
+        if (attempt === 0) { pool = await getPool(sp, q.group, true); continue; }
+        break;
+      }
+      try { await loadImg(photo.url); return photo; }
+      catch { exclude.add(photo.pid); }
+    }
+    if (q.review) {
+      const c = pool.filter(p => !store.banned.has(p.pid));
+      if (c.length) { const p = c[Math.floor(Math.random() * c.length)]; await loadImg(p.url); return p; }
+      throw new Error("no photo for " + sp.zh);
+    }
+    tried.add(sp.id);
+    const used = new Set([...S.questions.map(x => x.sp.id), ...tried]);
+    const others = (S.byGroup[q.group] || []).filter(x => !used.has(x.id));
+    if (!others.length) break;
+    q.sp = weightedSample(others, others.map(x => weight(x, rec(x))), 1)[0];
+  }
+  throw new Error("no photo for " + q.sp.zh);
+}
+
+// ------------------------------------------------------------------ zoomable photo
+const stage = $("stage"), img = $("photo");
+const Z = {z: 1, tx: 0, ty: 0, bw: 0, bh: 0, ox: 0, oy: 0, aspect: 1, upgraded: true, orig: ""};
+function layout() {
+  const W = stage.clientWidth, H = stage.clientHeight;
+  if (!img.src || !W) return;
+  Z.bh = Math.min(H, W / Z.aspect); Z.bw = Z.bh * Z.aspect;
+  Z.ox = (W - Z.bw) / 2; Z.oy = (H - Z.bh) / 2;
+  img.style.width = Z.bw + "px"; img.style.height = Z.bh + "px";
+  clamp(); apply();
+}
+function clamp() {
+  const W = stage.clientWidth, H = stage.clientHeight, sw = Z.z * Z.bw, sh = Z.z * Z.bh;
+  Z.tx = sw <= W ? (W - sw) / 2 - Z.ox : Math.min(-Z.ox, Math.max(W - sw - Z.ox, Z.tx));
+  Z.ty = sh <= H ? (H - sh) / 2 - Z.oy : Math.min(-Z.oy, Math.max(H - sh - Z.oy, Z.ty));
+}
+function apply() { img.style.transform = `translate(${Z.ox + Z.tx}px,${Z.oy + Z.ty}px) scale(${Z.z})`; }
+function zoomAt(sx, sy, k) {
+  const px = (sx - Z.ox - Z.tx) / Z.z, py = (sy - Z.oy - Z.ty) / Z.z;
+  Z.z = Math.min(10, Math.max(1, Z.z * k));
+  Z.tx = sx - Z.ox - Z.z * px; Z.ty = sy - Z.oy - Z.z * py;
+  clamp(); apply();
+  if (Z.z > 1.4 && !Z.upgraded) {          // load the full-resolution photo only when zooming in
+    Z.upgraded = true;
+    const want = Z.orig;
+    loadImg(want).then(() => { if (Z.orig === want) img.src = want; }).catch(() => {});
+  }
+}
+function resetZoom() { Z.z = 1; Z.tx = Z.ty = 0; layout(); }
+function setPhoto(photo) {
+  $("stageMsg").hidden = true;
+  img.hidden = false;
+  Z.orig = photo.url.replace("large.", "original."); Z.upgraded = false;
+  const i = new Image();
+  i.onload = () => { if (img.dataset.pid !== photo.pid) return; Z.aspect = i.naturalWidth / i.naturalHeight; resetZoom(); };
+  img.dataset.pid = photo.pid;
+  img.src = photo.url; i.src = photo.url;
+  img.style.width = "0px";
+}
+function setStage(text) {
+  img.hidden = true; img.removeAttribute("src"); img.dataset.pid = "";
+  $("stageMsg").hidden = false; $("stageMsg").textContent = text;
+}
+const pts = new Map(); let lastTap = 0, pinch = null;
+const local = e => { const r = stage.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+stage.addEventListener("pointerdown", e => {
+  stage.setPointerCapture(e.pointerId); pts.set(e.pointerId, local(e));
+  if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = {d: Math.hypot(a[0]-b[0], a[1]-b[1]), m: [(a[0]+b[0])/2, (a[1]+b[1])/2]}; }
+});
+stage.addEventListener("pointermove", e => {
+  if (!pts.has(e.pointerId) || img.hidden) return;
+  const prev = pts.get(e.pointerId), cur = local(e);
+  pts.set(e.pointerId, cur);
+  if (pts.size === 2 && pinch) {
+    const [a, b] = [...pts.values()], d = Math.hypot(a[0]-b[0], a[1]-b[1]), m = [(a[0]+b[0])/2, (a[1]+b[1])/2];
+    Z.tx += m[0] - pinch.m[0]; Z.ty += m[1] - pinch.m[1];
+    zoomAt(m[0], m[1], d / (pinch.d || d));
+    pinch = {d, m};
+  } else if (pts.size === 1 && Z.z > 1) {
+    Z.tx += cur[0] - prev[0]; Z.ty += cur[1] - prev[1]; clamp(); apply();
+  }
+});
+const up = e => {
+  pts.delete(e.pointerId); if (pts.size < 2) pinch = null;
+  if (e.type === "pointerup" && pts.size === 0) {
+    const now = Date.now();
+    if (now - lastTap < 300) { resetZoom(); lastTap = 0; } else lastTap = now;
+  }
+};
+stage.addEventListener("pointerup", up); stage.addEventListener("pointercancel", up);
+stage.addEventListener("wheel", e => { e.preventDefault(); if (img.hidden) return; const [x, y] = local(e); zoomAt(x, y, e.deltaY < 0 ? 1.25 : 0.8); }, {passive: false});
+stage.addEventListener("dblclick", () => resetZoom());
+new ResizeObserver(() => layout()).observe(stage);
+document.addEventListener("gesturestart", e => e.preventDefault());   // stop Safari zooming the whole page
+
+// ------------------------------------------------------------------ screens
+function show(id) { for (const s of ["picker", "quiz", "done", "mistakes"]) $(s).hidden = s !== id; $("quiz").style.display = id === "quiz" ? "flex" : "none"; }
+
+function groupStats(key, list) {
+  let seen = 0, mastered = 0;
+  for (const s of list || []) { const r = rec(s); if (r) { seen++; if ((r.streak || 0) >= 3) mastered++; } }
+  return {seen, mastered, total: (list || []).length};
+}
+
+async function showPicker() {
+  show("picker");
+  const last = new Set(store.settings.groups || GROUPS.map(g => g.key));
+  const rows = [];
+  for (const g of GROUPS) {
+    const c = await KV.get("species_" + g.key);
+    const st = c ? groupStats(g.key, c.list) : null;
+    rows.push(`<label class="group"><input type="checkbox" value="${g.key}" ${last.has(g.key) ? "checked" : ""}>
+      <span class="name">${esc(g.label)}</span>
+      <span class="stat">${st ? `${st.mastered} mastered<br>${st.seen}/${st.total} seen` : ""}</span></label>`);
+  }
+  $("groupList").innerHTML = rows.join("");
+}
+const chosen = () => [...$("groupList").querySelectorAll("input:checked")].map(i => i.value);
+
+// ------------------------------------------------------------------ session
+const S = {questions: [], idx: -1, nMain: 0, reviewAdded: false, wrongIds: [], results: [], answered: true,
+           hint: 0, photo: null, prepared: {}, banStack: [], selected: [], byGroup: {}, view: 0};
+
+async function startSession() {
+  const keys = chosen();
+  if (!keys.length) { $("pickerMsg").textContent = "Pick at least one group"; return; }
+  $("pickerMsg").textContent = "";
+  store.settings.groups = keys; store.saveSettings();
+  Object.assign(S, {questions: [], idx: -1, prepared: {}, wrongIds: [], results: [], reviewAdded: false, selected: keys, answered: true});
+  show("quiz"); setHeader("Loading…"); setStage("Loading species list…");
+  $("feedback").textContent = ""; $("credit").textContent = ""; $("answer").value = ""; $("answer").disabled = true;
+  try { S.byGroup = await loadSpecies(keys); }
+  catch (e) { setStage("Could not reach iNaturalist. Check your connection and try again."); return; }
+  for (const k of keys) {
+    const pool = S.byGroup[k] || [];
+    for (const sp of weightedSample(pool, pool.map(s => weight(s, rec(s))), PER_GROUP))
+      S.questions.push({sp, group: k, review: false});
+  }
+  S.nMain = S.questions.length;
+  showQuestion(0);
+}
+
+function ensure(i) {
+  if (i >= S.questions.length || S.prepared[i]) return;
+  S.prepared[i] = prepare(S.questions[i]).catch(e => { console.warn("skipped", e); return null; });
+}
+
+async function showQuestion(i) {
+  S.idx = i;
+  const v = ++S.view;
+  setStage("Loading photo…"); $("feedback").textContent = ""; $("credit").textContent = "";
+  $("answer").disabled = true;
+  ensure(i);
+  const photo = await S.prepared[i];
+  if (v !== S.view) return;                 // the user moved on (or undid a ban) meanwhile
+  delete S.prepared[i];
+  if (!photo) { S.answered = true; next(); return; }
+  display(i, photo);
+}
+
+function setHeader(t) { $("qHeader").textContent = t; }
+function headerFor(i) {
+  const q = S.questions[i];
+  if (q.review) setHeader(`Review ${i - S.nMain + 1}/${S.questions.length - S.nMain} · ${LABEL[q.group]}`);
+  else setHeader(`${LABEL[q.group]} · ${i + 1}/${S.nMain}`);
+}
+function setCredit(withLink) {
+  const p = S.photo;
+  $("credit").innerHTML = "Photo " + esc(p.credit) + (withLink
+    ? ` · <a href="https://www.inaturalist.org/observations/${encodeURIComponent(p.obs)}" target="_blank" rel="noopener">open on iNaturalist ↗</a>` : "");
+}
+function feedback(text, color) { const f = $("feedback"); f.textContent = text; f.style.color = color || "var(--ink)"; }
+
+function display(i, photo) {
+  const q = S.questions[i];
+  S.photo = photo; S.answered = false; S.hint = 0;
+  setPhoto(photo); headerFor(i); setCredit(false);
+  feedback("Type the Chinese common name", "var(--muted)");
+  const inp = $("answer"); inp.disabled = false; inp.value = "";
+  if (!matchMedia("(pointer:coarse)").matches) inp.focus();
+  const sid = String(q.sp.id), seen = (store.progress.photos_seen[sid] ||= []);
+  if (!seen.includes(photo.pid)) seen.push(photo.pid);
+  store.saveProgress();
+  ensure(i + 1);
+}
+
+function hint() {
+  if (S.answered || !S.photo) return;
+  const name = S.questions[S.idx].sp.zh;
+  S.hint = Math.min(S.hint + 1, 2);
+  if (S.hint === 1) feedback(`Hint: ${name.length} characters  ${"＿".repeat(name.length)}`, "var(--hint)");
+  else feedback(`Hint: starts with 「${name[0]}」  ${name[0]}${"＿".repeat(name.length - 1)}`, "var(--hint)");
+}
+
+function grade(typed) {
+  const q = S.questions[S.idx], sp = q.sp;
+  const ok = !!typed && norm(typed) === norm(sp.zh);
+  S.answered = true;
+  $("answer").disabled = true; $("answer").blur();
+  if (ok) feedback(`✔ Correct!  ${sp.zh}  (${sp.sci})` + (S.hint ? " — hint used, not counted toward mastery" : ""), "var(--ok)");
+  else feedback(`✘ ${typed ? "You: " + typed + " · " : ""}Answer: ${sp.zh}  (${sp.sci})`, "var(--bad)");
+  setCredit(true);
+  const sid = String(sp.id);
+  store.names[sid] = {zh: sp.zh, sci: sp.sci, group: q.group};
+  if (!q.review) {
+    const r = (store.progress.species[sid] ||= {seen: 0, correct: 0, wrong: 0, streak: 0});
+    r.seen++; r.last_date = today();
+    if (ok && !S.hint) { r.correct++; r.streak++; r.last_result = "correct"; }
+    else if (ok) { r.correct++; r.last_result = "correct_hint"; }
+    else { r.wrong++; r.streak = 0; r.last_result = "wrong"; S.wrongIds.push(sp.id); }
+  }
+  S.results.push([q.review, ok]);
+  store.saveProgress();
+  store.log.push({time: new Date().toISOString(), group: q.group, zh: sp.zh, sci: sp.sci, answer: typed,
+    result: ok ? "correct" : "wrong", hint: !!S.hint, review: q.review, photo_id: S.photo.pid, obs: S.photo.obs});
+  store.saveLog();
+}
+
+function next() {
+  if (!S.answered || $("quiz").hidden) return;
+  if (S.idx + 1 >= S.questions.length && !S.reviewAdded) {
+    S.reviewAdded = true;
+    for (const q of S.questions.slice(0, S.nMain))
+      if (S.wrongIds.includes(q.sp.id)) S.questions.push({sp: q.sp, group: q.group, review: true});
+  }
+  if (S.idx + 1 < S.questions.length) showQuestion(S.idx + 1);
+  else finish();
+}
+
+function updateUndo() {
+  const n = S.banStack.length;
+  $("undoBtn").disabled = !n; $("undoBtn").textContent = n ? `Undo ban (${n})` : "Undo ban";
+}
+function badPhoto() {
+  if (!S.photo || img.hidden || img.dataset.pid !== S.photo.pid) return;   // no photo on screen
+  S.banStack.push({pid: S.photo.pid, idx: S.idx, photo: S.photo, answered: S.answered});
+  store.banned.add(S.photo.pid); store.saveBanned(); updateUndo();
+  if (S.answered) { feedback($("feedback").textContent + "  (photo banned)", $("feedback").style.color); return; }
+  delete S.prepared[S.idx];
+  showQuestion(S.idx);                      // same species, another photo
+}
+function undoBan() {
+  const b = S.banStack.pop();
+  if (!b) return;
+  store.banned.delete(b.pid); store.saveBanned(); updateUndo();
+  const sameQ = b.idx === S.idx && !b.answered && !S.answered && !$("quiz").hidden;
+  if (!sameQ) { feedback($("feedback").textContent + "  (ban undone)", $("feedback").style.color); return; }
+  S.view++;                                  // ignore a replacement that is still loading
+  const sid = String(S.questions[S.idx].sp.id), seen = store.progress.photos_seen[sid] || [];
+  if (S.photo && S.photo.pid !== b.pid && img.dataset.pid === S.photo.pid) {
+    const k = seen.indexOf(S.photo.pid); if (k >= 0) seen.splice(k, 1);
+  }
+  S.photo = b.photo; setPhoto(b.photo); headerFor(S.idx); setCredit(false);
+  feedback("Ban undone — original photo restored", "var(--muted)");
+  $("answer").disabled = false;
+}
+
+async function finish() {
+  S.view++;
+  const main = S.results.filter(r => !r[0]).map(r => r[1]), rev = S.results.filter(r => r[0]).map(r => r[1]);
+  $("doneSummary").textContent = `Today: ${main.filter(Boolean).length}/${main.length} correct` +
+    (rev.length ? ` · Review: ${rev.filter(Boolean).length}/${rev.length}` : "");
+  $("doneGroups").innerHTML = S.selected.map(k => {
+    const st = groupStats(k, S.byGroup[k]);
+    return `<span>${esc(LABEL[k])}</span><span>${st.mastered} mastered · ${st.seen}/${st.total} seen</span>`;
+  }).join("");
+  const wrong = S.questions.slice(0, S.nMain).filter(q => S.wrongIds.includes(q.sp.id));
+  $("doneWrongTitle").hidden = !wrong.length;
+  $("doneWrong").innerHTML = wrong.map(q => itemHTML(q.sp.id, q.sp.zh, q.sp.sci, LABEL[q.group])).join("");
+  show("done");
+}
+
+function itemHTML(id, zh, sci, extra) {
+  return `<a class="item" href="https://www.inaturalist.org/taxa/${encodeURIComponent(id)}" target="_blank" rel="noopener">
+    <span class="zh">${esc(zh)}</span><span class="num">${extra}</span><span class="sci">${esc(sci)}</span></a>`;
+}
+
+async function showMistakes() {
+  const names = {...store.names};
+  for (const g of GROUPS) { const c = await KV.get("species_" + g.key); for (const s of c?.list || []) names[s.id] ||= s; }
+  const rows = Object.entries(store.progress.species).filter(([, r]) => r.wrong > 0)
+    .sort((a, b) => b[1].wrong - a[1].wrong || a[1].correct - b[1].correct);
+  $("mistakeList").innerHTML = rows.length ? rows.map(([sid, r]) => {
+    const n = names[sid] || {zh: "Species " + sid, sci: "", group: ""};
+    return itemHTML(sid, n.zh, n.sci, `${esc(LABEL[n.group] || "")}<br><b>${r.wrong}✘</b> ${r.correct}✔ · streak ${r.streak || 0}`);
+  }).join("") : `<p>No mistakes recorded yet.</p>`;
+  show("mistakes");
+}
+
+
+$("allBtn").onclick = () => $("groupList").querySelectorAll("input").forEach(i => i.checked = true);
+$("noneBtn").onclick = () => $("groupList").querySelectorAll("input").forEach(i => i.checked = false);
+$("startBtn").onclick = startSession;
+$("mistakesBtn").onclick = showMistakes;
+$("mistakesBack").onclick = showPicker;
+$("answerForm").onsubmit = e => {
+  e.preventDefault();
+  if (S.answered) { next(); return; }
+  const t = $("answer").value.trim();
+  if (t) grade(t);
+};
+$("hintBtn").onclick = hint;
+$("dontKnowBtn").onclick = () => { if (!S.answered && S.photo && !$("answer").disabled) grade(""); };
+$("badBtn").onclick = badPhoto;
+$("undoBtn").onclick = undoBan;
+$("nextBtn").onclick = next;
+$("quitBtn").onclick = () => { S.view++; showPicker(); };
+$("againBtn").onclick = showPicker;
+document.addEventListener("keydown", e => {
+  if (e.key === "Enter" && !$("quiz").hidden && S.answered && document.activeElement !== $("answer")) { e.preventDefault(); next(); }
+  if (e.key === "Enter" && !$("picker").hidden && e.target.tagName !== "BUTTON") { e.preventDefault(); startSession(); }
+});
+window.TSQ = {S, store, KV, norm, weight};   // for testing
+showPicker();
+}
+</script>
+</body>
+</html>
